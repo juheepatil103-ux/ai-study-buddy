@@ -60,6 +60,6 @@ Open http://localhost:5173 in your browser.
 - [x] Chunking, embeddings and retrieval
 - [x] Question answering from your notes
 - [x] Quiz and flashcard generation
-- [ ] Better UI
+- [x] Clean card-based UI with dark mode
 - [ ] User accounts and saved documents
 - [ ] Deployment
