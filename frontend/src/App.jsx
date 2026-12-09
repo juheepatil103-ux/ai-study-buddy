@@ -14,6 +14,7 @@ function App() {
 
   const [docs, setDocs] = useState([]);
   const [docId, setDocId] = useState("");
+    const [open, setOpen] = useState(false);
   const [uploadInfo, setUploadInfo] = useState("");
 
   const [question, setQuestion] = useState("");
@@ -75,7 +76,8 @@ function App() {
     setCardsError("");
   }
 
-  function selectDoc(id) {
+    function selectDoc(id) {
+    setOpen(false);
     if (id === docId) return;
     setDocId(id);
     clearWork();
@@ -232,28 +234,41 @@ function App() {
         <input type="file" accept="application/pdf" onChange={uploadPdf} />
         {uploadInfo && <p className="status">{uploadInfo}</p>}
 
-        {docs.length > 0 && (
-          <div className="doc-list">
-            {docs.map((d) => (
-              <div
-                key={d.id}
-                className={d.id === docId ? "doc selected" : "doc"}
-                onClick={() => selectDoc(d.id)}
-              >
-                <span className="doc-name">{d.name}</span>
-                <span className="doc-meta">{d.pages} pages</span>
-                <button
-                  className="icon-btn"
-                  title="Delete"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteDoc(d.id);
-                  }}
-                >
-                  🗑️
-                </button>
+                {docs.length > 0 && (
+          <div className="dropdown">
+            <button className="dropdown-btn" onClick={() => setOpen(!open)}>
+              <span className="doc-name">
+                {docs.find((d) => d.id === docId)?.name || "Choose a document"}
+              </span>
+              <span className="doc-meta">
+                {docs.length} saved {open ? "▲" : "▼"}
+              </span>
+            </button>
+
+            {open && (
+              <div className="dropdown-menu">
+                {docs.map((d) => (
+                  <div
+                    key={d.id}
+                    className={d.id === docId ? "doc selected" : "doc"}
+                    onClick={() => selectDoc(d.id)}
+                  >
+                    <span className="doc-name">{d.name}</span>
+                    <span className="doc-meta">{d.pages} pages</span>
+                    <button
+                      className="icon-btn"
+                      title="Delete"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteDoc(d.id);
+                      }}
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         )}
       </div>
