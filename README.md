@@ -59,7 +59,7 @@ Open http://localhost:5173 in your browser.
 - [x] PDF upload and text extraction
 - [x] Chunking, embeddings and retrieval
 - [x] Question answering from your notes
-- [x] Quiz generation
+- [x] Quiz and flashcard generation
 - [ ] Better UI
 - [ ] User accounts and saved documents
 - [ ] Deployment
