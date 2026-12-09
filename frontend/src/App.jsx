@@ -6,6 +6,12 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [uploadInfo, setUploadInfo] = useState("");
 
+  const [topic, setTopic] = useState("");
+  const [quiz, setQuiz] = useState([]);
+  const [picked, setPicked] = useState({});
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizError, setQuizError] = useState("");
+
   async function uploadPdf(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -23,7 +29,7 @@ function App() {
       } else {
         setUploadInfo(
           data.message + " — " + data.pages + " pages, " +
-          data.characters + " characters.\n\nPreview:\n" + data.preview
+          data.characters + " characters."
         );
       }
     } catch (err) {
@@ -47,13 +53,42 @@ function App() {
     setLoading(false);
   }
 
+  async function makeQuiz() {
+    setQuizLoading(true);
+    setQuiz([]);
+    setPicked({});
+    setQuizError("");
+    try {
+      const res = await fetch(
+        "http://localhost:5000/quiz?topic=" + encodeURIComponent(topic)
+      );
+      const data = await res.json();
+      if (data.error) {
+        setQuizError(data.error);
+      } else {
+        setQuiz(data.quiz);
+      }
+    } catch (err) {
+      setQuizError("Could not reach the server. Is the backend running?");
+    }
+    setQuizLoading(false);
+  }
+
+  function pick(qIndex, optIndex) {
+    if (picked[qIndex] !== undefined) return;
+    setPicked({ ...picked, [qIndex]: optIndex });
+  }
+
+  const answered = Object.keys(picked).length;
+  const score = quiz.filter((q, i) => picked[i] === q.answerIndex).length;
+
   return (
     <div style={{ maxWidth: 700, margin: "40px auto", padding: 20 }}>
       <h1>AI Study Buddy</h1>
 
       <h3>1. Upload your notes (PDF)</h3>
       <input type="file" accept="application/pdf" onChange={uploadPdf} />
-      <p style={{ whiteSpace: "pre-wrap", textAlign: "left" }}>{uploadInfo}</p>
+      <p style={{ whiteSpace: "pre-wrap" }}>{uploadInfo}</p>
 
       <h3>2. Ask a question</h3>
       <input
@@ -68,9 +103,84 @@ function App() {
       >
         Ask
       </button>
-
       {loading && <p>Thinking...</p>}
       <p style={{ whiteSpace: "pre-wrap", textAlign: "left" }}>{answer}</p>
+
+      <h3>3. Test yourself</h3>
+      <input
+        value={topic}
+        onChange={(e) => setTopic(e.target.value)}
+        placeholder="Topic (optional)"
+        style={{ width: "70%", padding: 10, fontSize: 16 }}
+      />
+      <button
+        onClick={makeQuiz}
+        style={{ padding: 10, marginLeft: 8, fontSize: 16 }}
+      >
+        Make quiz
+      </button>
+      {quizLoading && <p>Creating your quiz...</p>}
+      {quizError && <p>{quizError}</p>}
+
+      {quiz.map((q, qi) => (
+        <div
+          key={qi}
+          style={{
+            border: "1px solid #ccc",
+            borderRadius: 8,
+            padding: 14,
+            marginTop: 16,
+            textAlign: "left",
+          }}
+        >
+          <p>
+            <b>
+              {qi + 1}. {q.question}
+            </b>
+          </p>
+          {q.options.map((opt, oi) => {
+            const isPicked = picked[qi] === oi;
+            const isCorrect = q.answerIndex === oi;
+            const done = picked[qi] !== undefined;
+            let bg = "white";
+            if (done && isCorrect) bg = "#c8f7c5";
+            else if (done && isPicked) bg = "#f7c5c5";
+            return (
+              <button
+                key={oi}
+                onClick={() => pick(qi, oi)}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  textAlign: "left",
+                  padding: 10,
+                  marginTop: 6,
+                  fontSize: 15,
+                  background: bg,
+                  color: "black",
+                  border: "1px solid #aaa",
+                  borderRadius: 6,
+                  cursor: done ? "default" : "pointer",
+                }}
+              >
+                {opt}
+              </button>
+            );
+          })}
+          {picked[qi] !== undefined && (
+            <p style={{ marginTop: 10 }}>
+              <i>{q.explanation}</i>
+            </p>
+          )}
+        </div>
+      ))}
+
+      {quiz.length > 0 && (
+        <h3>
+          Score: {score} / {quiz.length}
+          {answered < quiz.length ? " (" + answered + " answered)" : ""}
+        </h3>
+      )}
     </div>
   );
 }
