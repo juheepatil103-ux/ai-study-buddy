@@ -182,4 +182,40 @@ app.get("/quiz", async (req, res) => {
     res.status(500).json({ error: "Could not generate the quiz" });
   }
 });
+app.get("/flashcards", async (req, res) => {
+  try {
+    if (chunks.length === 0) {
+      return res.json({ error: "Please upload a PDF first." });
+    }
+
+    const topic = req.query.topic;
+    let selected;
+    if (topic && topic.trim()) {
+      selected = await getTopChunks(topic, 5);
+    } else {
+      const step = Math.max(1, Math.floor(chunks.length / 6));
+      selected = chunks.filter((_, i) => i % step === 0).slice(0, 6);
+    }
+
+    const prompt =
+      "Create 8 flashcards based ONLY on the notes below. " +
+      "The notes were extracted from a PDF, so some words may be missing spaces; read them carefully. " +
+      "Return a JSON array. Each item must have: " +
+      '"front" (a short question or key term) and ' +
+      '"back" (a clear answer in 1 to 2 sentences).\n\nNOTES:\n' +
+      selected.join("\n\n");
+
+    const response = await ai.models.generateContent({
+      model: MODEL,
+      contents: prompt,
+      config: { responseMimeType: "application/json" },
+    });
+
+    const cards = JSON.parse(response.text);
+    res.json({ cards: cards });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not generate flashcards" });
+  }
+});
 app.listen(5000, () => console.log("Server running on port 5000"));

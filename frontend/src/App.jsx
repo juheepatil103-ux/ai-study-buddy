@@ -12,6 +12,12 @@ function App() {
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizError, setQuizError] = useState("");
 
+  const [cardTopic, setCardTopic] = useState("");
+  const [cards, setCards] = useState([]);
+  const [flipped, setFlipped] = useState({});
+  const [cardsLoading, setCardsLoading] = useState(false);
+  const [cardsError, setCardsError] = useState("");
+
   async function uploadPdf(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -77,6 +83,31 @@ function App() {
   function pick(qIndex, optIndex) {
     if (picked[qIndex] !== undefined) return;
     setPicked({ ...picked, [qIndex]: optIndex });
+  }
+
+  async function makeCards() {
+    setCardsLoading(true);
+    setCards([]);
+    setFlipped({});
+    setCardsError("");
+    try {
+      const res = await fetch(
+        "http://localhost:5000/flashcards?topic=" + encodeURIComponent(cardTopic)
+      );
+      const data = await res.json();
+      if (data.error) {
+        setCardsError(data.error);
+      } else {
+        setCards(data.cards);
+      }
+    } catch (err) {
+      setCardsError("Could not reach the server. Is the backend running?");
+    }
+    setCardsLoading(false);
+  }
+
+  function flip(i) {
+    setFlipped({ ...flipped, [i]: !flipped[i] });
   }
 
   const answered = Object.keys(picked).length;
@@ -181,6 +212,55 @@ function App() {
           {answered < quiz.length ? " (" + answered + " answered)" : ""}
         </h3>
       )}
+
+      <h3>4. Flashcards</h3>
+      <input
+        value={cardTopic}
+        onChange={(e) => setCardTopic(e.target.value)}
+        placeholder="Topic (optional)"
+        style={{ width: "70%", padding: 10, fontSize: 16 }}
+      />
+      <button
+        onClick={makeCards}
+        style={{ padding: 10, marginLeft: 8, fontSize: 16 }}
+      >
+        Make flashcards
+      </button>
+      {cardsLoading && <p>Creating your flashcards...</p>}
+      {cardsError && <p>{cardsError}</p>}
+      {cards.length > 0 && <p>Click a card to flip it.</p>}
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+          gap: 12,
+          marginTop: 12,
+        }}
+      >
+        {cards.map((c, i) => (
+          <div
+            key={i}
+            onClick={() => flip(i)}
+            style={{
+              minHeight: 130,
+              padding: 16,
+              borderRadius: 10,
+              border: "1px solid #aaa",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
+              background: flipped[i] ? "#e6e1ff" : "#ffffff",
+              color: "black",
+              fontWeight: flipped[i] ? 400 : 600,
+            }}
+          >
+            {flipped[i] ? c.back : c.front}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
