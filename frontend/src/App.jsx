@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "./App.css";
 
 function App() {
   const [question, setQuestion] = useState("");
@@ -114,152 +115,120 @@ function App() {
   const score = quiz.filter((q, i) => picked[i] === q.answerIndex).length;
 
   return (
-    <div style={{ maxWidth: 700, margin: "40px auto", padding: 20 }}>
-      <h1>AI Study Buddy</h1>
+    <div className="app">
+      <div className="header">
+        <h1>AI Study Buddy</h1>
+        <p>Upload your notes, then ask, quiz and revise from them.</p>
+      </div>
 
-      <h3>1. Upload your notes (PDF)</h3>
-      <input type="file" accept="application/pdf" onChange={uploadPdf} />
-      <p style={{ whiteSpace: "pre-wrap" }}>{uploadInfo}</p>
+      <div className="card">
+        <h2>1. Upload your notes</h2>
+        <p className="hint">Choose a PDF that contains real text.</p>
+        <input type="file" accept="application/pdf" onChange={uploadPdf} />
+        {uploadInfo && <p className="status">{uploadInfo}</p>}
+      </div>
 
-      <h3>2. Ask a question</h3>
-      <input
-        value={question}
-        onChange={(e) => setQuestion(e.target.value)}
-        placeholder="Ask a question..."
-        style={{ width: "70%", padding: 10, fontSize: 16 }}
-      />
-      <button
-        onClick={askQuestion}
-        style={{ padding: 10, marginLeft: 8, fontSize: 16 }}
-      >
-        Ask
-      </button>
-      {loading && <p>Thinking...</p>}
-      <p style={{ whiteSpace: "pre-wrap", textAlign: "left" }}>{answer}</p>
-
-      <h3>3. Test yourself</h3>
-      <input
-        value={topic}
-        onChange={(e) => setTopic(e.target.value)}
-        placeholder="Topic (optional)"
-        style={{ width: "70%", padding: 10, fontSize: 16 }}
-      />
-      <button
-        onClick={makeQuiz}
-        style={{ padding: 10, marginLeft: 8, fontSize: 16 }}
-      >
-        Make quiz
-      </button>
-      {quizLoading && <p>Creating your quiz...</p>}
-      {quizError && <p>{quizError}</p>}
-
-      {quiz.map((q, qi) => (
-        <div
-          key={qi}
-          style={{
-            border: "1px solid #ccc",
-            borderRadius: 8,
-            padding: 14,
-            marginTop: 16,
-            textAlign: "left",
-          }}
-        >
-          <p>
-            <b>
-              {qi + 1}. {q.question}
-            </b>
-          </p>
-          {q.options.map((opt, oi) => {
-            const isPicked = picked[qi] === oi;
-            const isCorrect = q.answerIndex === oi;
-            const done = picked[qi] !== undefined;
-            let bg = "white";
-            if (done && isCorrect) bg = "#c8f7c5";
-            else if (done && isPicked) bg = "#f7c5c5";
-            return (
-              <button
-                key={oi}
-                onClick={() => pick(qi, oi)}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  textAlign: "left",
-                  padding: 10,
-                  marginTop: 6,
-                  fontSize: 15,
-                  background: bg,
-                  color: "black",
-                  border: "1px solid #aaa",
-                  borderRadius: 6,
-                  cursor: done ? "default" : "pointer",
-                }}
-              >
-                {opt}
-              </button>
-            );
-          })}
-          {picked[qi] !== undefined && (
-            <p style={{ marginTop: 10 }}>
-              <i>{q.explanation}</i>
-            </p>
-          )}
+      <div className="card">
+        <h2>2. Ask a question</h2>
+        <p className="hint">Answers come only from your uploaded notes.</p>
+        <div className="row">
+          <input
+            className="input"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && askQuestion()}
+            placeholder="Ask a question..."
+          />
+          <button className="btn" onClick={askQuestion}>
+            Ask
+          </button>
         </div>
-      ))}
+        {loading && <p className="status">Thinking...</p>}
+        {answer && <div className="answer">{answer}</div>}
+      </div>
 
-      {quiz.length > 0 && (
-        <h3>
-          Score: {score} / {quiz.length}
-          {answered < quiz.length ? " (" + answered + " answered)" : ""}
-        </h3>
-      )}
+      <div className="card">
+        <h2>3. Test yourself</h2>
+        <p className="hint">Leave the topic empty to cover your whole PDF.</p>
+        <div className="row">
+          <input
+            className="input"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && makeQuiz()}
+            placeholder="Topic (optional)"
+          />
+          <button className="btn" onClick={makeQuiz}>
+            Make quiz
+          </button>
+        </div>
+        {quizLoading && <p className="status">Creating your quiz...</p>}
+        {quizError && <p className="status">{quizError}</p>}
 
-      <h3>4. Flashcards</h3>
-      <input
-        value={cardTopic}
-        onChange={(e) => setCardTopic(e.target.value)}
-        placeholder="Topic (optional)"
-        style={{ width: "70%", padding: 10, fontSize: 16 }}
-      />
-      <button
-        onClick={makeCards}
-        style={{ padding: 10, marginLeft: 8, fontSize: 16 }}
-      >
-        Make flashcards
-      </button>
-      {cardsLoading && <p>Creating your flashcards...</p>}
-      {cardsError && <p>{cardsError}</p>}
-      {cards.length > 0 && <p>Click a card to flip it.</p>}
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-          gap: 12,
-          marginTop: 12,
-        }}
-      >
-        {cards.map((c, i) => (
-          <div
-            key={i}
-            onClick={() => flip(i)}
-            style={{
-              minHeight: 130,
-              padding: 16,
-              borderRadius: 10,
-              border: "1px solid #aaa",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              textAlign: "center",
-              background: flipped[i] ? "#e6e1ff" : "#ffffff",
-              color: "black",
-              fontWeight: flipped[i] ? 400 : 600,
-            }}
-          >
-            {flipped[i] ? c.back : c.front}
+        {quiz.map((q, qi) => (
+          <div className="question" key={qi}>
+            <p>
+              {qi + 1}. {q.question}
+            </p>
+            {q.options.map((opt, oi) => {
+              const done = picked[qi] !== undefined;
+              let cls = "option";
+              if (done && q.answerIndex === oi) cls += " correct";
+              else if (done && picked[qi] === oi) cls += " wrong";
+              return (
+                <button
+                  key={oi}
+                  className={cls}
+                  disabled={done}
+                  onClick={() => pick(qi, oi)}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+            {picked[qi] !== undefined && (
+              <p className="explain">{q.explanation}</p>
+            )}
           </div>
         ))}
+
+        {quiz.length > 0 && (
+          <p className="score">
+            Score: {score} / {quiz.length}
+            {answered < quiz.length ? " (" + answered + " answered)" : ""}
+          </p>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>4. Flashcards</h2>
+        <p className="hint">Click a card to flip it.</p>
+        <div className="row">
+          <input
+            className="input"
+            value={cardTopic}
+            onChange={(e) => setCardTopic(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && makeCards()}
+            placeholder="Topic (optional)"
+          />
+          <button className="btn" onClick={makeCards}>
+            Make flashcards
+          </button>
+        </div>
+        {cardsLoading && <p className="status">Creating your flashcards...</p>}
+        {cardsError && <p className="status">{cardsError}</p>}
+
+        <div className="cards">
+          {cards.map((c, i) => (
+            <div
+              key={i}
+              className={flipped[i] ? "flashcard back" : "flashcard"}
+              onClick={() => flip(i)}
+            >
+              {flipped[i] ? c.back : c.front}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
