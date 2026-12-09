@@ -2,6 +2,8 @@ import { useState } from "react";
 import "./App.css";
 
 function App() {
+  const [mode, setMode] = useState("");
+
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
@@ -15,7 +17,8 @@ function App() {
 
   const [cardTopic, setCardTopic] = useState("");
   const [cards, setCards] = useState([]);
-  const [flipped, setFlipped] = useState({});
+  const [current, setCurrent] = useState(0);
+  const [showBack, setShowBack] = useState(false);
   const [cardsLoading, setCardsLoading] = useState(false);
   const [cardsError, setCardsError] = useState("");
 
@@ -89,7 +92,8 @@ function App() {
   async function makeCards() {
     setCardsLoading(true);
     setCards([]);
-    setFlipped({});
+    setCurrent(0);
+    setShowBack(false);
     setCardsError("");
     try {
       const res = await fetch(
@@ -107,8 +111,9 @@ function App() {
     setCardsLoading(false);
   }
 
-  function flip(i) {
-    setFlipped({ ...flipped, [i]: !flipped[i] });
+  function goTo(n) {
+    setCurrent(n);
+    setShowBack(false);
   }
 
   const answered = Object.keys(picked).length;
@@ -122,114 +127,170 @@ function App() {
       </div>
 
       <div className="card">
-        <h2>1. Upload your notes</h2>
+        <h2>Upload your notes</h2>
         <p className="hint">Choose a PDF that contains real text.</p>
         <input type="file" accept="application/pdf" onChange={uploadPdf} />
         {uploadInfo && <p className="status">{uploadInfo}</p>}
       </div>
 
-      <div className="card">
-        <h2>2. Ask a question</h2>
-        <p className="hint">Answers come only from your uploaded notes.</p>
-        <div className="row">
-          <input
-            className="input"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && askQuestion()}
-            placeholder="Ask a question..."
-          />
-          <button className="btn" onClick={askQuestion}>
-            Ask
-          </button>
-        </div>
-        {loading && <p className="status">Thinking...</p>}
-        {answer && <div className="answer">{answer}</div>}
+      <div className="tabs">
+        <button
+          className={mode === "ask" ? "tab active" : "tab"}
+          onClick={() => setMode("ask")}
+        >
+          Ask a question
+        </button>
+        <button
+          className={mode === "quiz" ? "tab active" : "tab"}
+          onClick={() => setMode("quiz")}
+        >
+          Quiz
+        </button>
+        <button
+          className={mode === "cards" ? "tab active" : "tab"}
+          onClick={() => setMode("cards")}
+        >
+          Flashcards
+        </button>
       </div>
 
-      <div className="card">
-        <h2>3. Test yourself</h2>
-        <p className="hint">Leave the topic empty to cover your whole PDF.</p>
-        <div className="row">
-          <input
-            className="input"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && makeQuiz()}
-            placeholder="Topic (optional)"
-          />
-          <button className="btn" onClick={makeQuiz}>
-            Make quiz
-          </button>
-        </div>
-        {quizLoading && <p className="status">Creating your quiz...</p>}
-        {quizError && <p className="status">{quizError}</p>}
+      {mode === "" && (
+        <p className="status" style={{ textAlign: "center" }}>
+          Pick what you want to do above.
+        </p>
+      )}
 
-        {quiz.map((q, qi) => (
-          <div className="question" key={qi}>
-            <p>
-              {qi + 1}. {q.question}
-            </p>
-            {q.options.map((opt, oi) => {
-              const done = picked[qi] !== undefined;
-              let cls = "option";
-              if (done && q.answerIndex === oi) cls += " correct";
-              else if (done && picked[qi] === oi) cls += " wrong";
-              return (
-                <button
-                  key={oi}
-                  className={cls}
-                  disabled={done}
-                  onClick={() => pick(qi, oi)}
-                >
-                  {opt}
-                </button>
-              );
-            })}
-            {picked[qi] !== undefined && (
-              <p className="explain">{q.explanation}</p>
-            )}
+      {mode === "ask" && (
+        <div className="card">
+          <h2>Ask a question</h2>
+          <p className="hint">Answers come only from your uploaded notes.</p>
+          <div className="row">
+            <input
+              className="input"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && askQuestion()}
+              placeholder="Ask a question..."
+            />
+            <button className="btn" onClick={askQuestion}>
+              Ask
+            </button>
           </div>
-        ))}
-
-        {quiz.length > 0 && (
-          <p className="score">
-            Score: {score} / {quiz.length}
-            {answered < quiz.length ? " (" + answered + " answered)" : ""}
-          </p>
-        )}
-      </div>
-
-      <div className="card">
-        <h2>4. Flashcards</h2>
-        <p className="hint">Click a card to flip it.</p>
-        <div className="row">
-          <input
-            className="input"
-            value={cardTopic}
-            onChange={(e) => setCardTopic(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && makeCards()}
-            placeholder="Topic (optional)"
-          />
-          <button className="btn" onClick={makeCards}>
-            Make flashcards
-          </button>
+          {loading && <p className="status">Thinking...</p>}
+          {answer && <div className="answer">{answer}</div>}
         </div>
-        {cardsLoading && <p className="status">Creating your flashcards...</p>}
-        {cardsError && <p className="status">{cardsError}</p>}
+      )}
 
-        <div className="cards">
-          {cards.map((c, i) => (
-            <div
-              key={i}
-              className={flipped[i] ? "flashcard back" : "flashcard"}
-              onClick={() => flip(i)}
-            >
-              {flipped[i] ? c.back : c.front}
+      {mode === "quiz" && (
+        <div className="card">
+          <h2>Test yourself</h2>
+          <p className="hint">Leave the topic empty to cover your whole PDF.</p>
+          <div className="row">
+            <input
+              className="input"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && makeQuiz()}
+              placeholder="Topic (optional)"
+            />
+            <button className="btn" onClick={makeQuiz}>
+              Make quiz
+            </button>
+          </div>
+          {quizLoading && <p className="status">Creating your quiz...</p>}
+          {quizError && <p className="status">{quizError}</p>}
+
+          {quiz.map((q, qi) => (
+            <div className="question" key={qi}>
+              <p>
+                {qi + 1}. {q.question}
+              </p>
+              {q.options.map((opt, oi) => {
+                const done = picked[qi] !== undefined;
+                let cls = "option";
+                if (done && q.answerIndex === oi) cls += " correct";
+                else if (done && picked[qi] === oi) cls += " wrong";
+                return (
+                  <button
+                    key={oi}
+                    className={cls}
+                    disabled={done}
+                    onClick={() => pick(qi, oi)}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+              {picked[qi] !== undefined && (
+                <p className="explain">{q.explanation}</p>
+              )}
             </div>
           ))}
+
+          {quiz.length > 0 && (
+            <p className="score">
+              Score: {score} / {quiz.length}
+              {answered < quiz.length ? " (" + answered + " answered)" : ""}
+            </p>
+          )}
         </div>
-      </div>
+      )}
+
+      {mode === "cards" && (
+        <div className="card">
+          <h2>Flashcards</h2>
+          <p className="hint">Click a card to flip it.</p>
+          <div className="row">
+            <input
+              className="input"
+              value={cardTopic}
+              onChange={(e) => setCardTopic(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && makeCards()}
+              placeholder="Topic (optional)"
+            />
+            <button className="btn" onClick={makeCards}>
+              Make flashcards
+            </button>
+          </div>
+          {cardsLoading && (
+            <p className="status">Creating your flashcards...</p>
+          )}
+          {cardsError && <p className="status">{cardsError}</p>}
+
+          {cards.length > 0 && (
+            <div className="viewer">
+              <p className="counter">
+                Card {current + 1} of {cards.length}
+              </p>
+              <div
+                className={showBack ? "flip flipped" : "flip"}
+                onClick={() => setShowBack(!showBack)}
+              >
+                <div className="flip-inner">
+                  <div className="face front">{cards[current].front}</div>
+                  <div className="face back-face">{cards[current].back}</div>
+                </div>
+              </div>
+              <div className="row nav">
+                <button
+                  className="btn secondary"
+                  disabled={current === 0}
+                  onClick={() => goTo(current - 1)}
+                >
+                  Previous
+                </button>
+                <button
+                  className="btn"
+                  disabled={current === cards.length - 1}
+                  onClick={() => goTo(current + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

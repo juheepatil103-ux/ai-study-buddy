@@ -205,3 +205,106 @@ input[type="file"]::file-selector-button {
   color: #ffffff;
   font-weight: 400;
 }
+.viewer {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.counter {
+  color: var(--muted);
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+}
+
+.flip {
+  perspective: 1000px;
+  cursor: pointer;
+}
+
+.flip-inner {
+  position: relative;
+  height: 260px;
+  transition: transform 0.5s;
+  transform-style: preserve-3d;
+}
+
+.flip.flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.face.front {
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.face.back-face {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  transform: rotateY(180deg);
+}
+
+.nav {
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.btn.secondary {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn.secondary:hover {
+  background: var(--border);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.tab {
+  flex: 1;
+  min-width: 120px;
+  padding: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tab:hover {
+  border-color: var(--primary);
+}
+
+.tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
