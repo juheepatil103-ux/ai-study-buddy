@@ -62,5 +62,5 @@ Open http://localhost:5173 in your browser.
 - [x] Quiz and flashcard generation
 - [x] Clean card-based UI with tabs, flip flashcards and dark mode toggle
 - [x] Confetti on a perfect quiz score
-- [ ] User accounts and saved documents
-- [ ] Deployment
+- [x] Saved documents with a document picker
+- [ ] User accounts- [ ] Deployment
