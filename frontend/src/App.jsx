@@ -1,8 +1,20 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 
 function App() {
-  const [mode, setMode] = useState("");
+    const [mode, setMode] = useState("");
+    const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem("theme");
+    if (saved) return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
@@ -121,7 +133,14 @@ function App() {
 
   return (
     <div className="app">
-      <div className="header">
+            <div className="header">
+        <button
+          className="theme-toggle"
+          title="Switch theme"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        >
+          {theme === "dark" ? "☀️" : "🌙"}
+        </button>
         <h1>AI Study Buddy</h1>
         <p>Upload your notes, then ask, quiz and revise from them.</p>
       </div>

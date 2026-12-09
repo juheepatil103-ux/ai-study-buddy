@@ -14,16 +14,15 @@
   color: var(--text);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14151c;
-    --card: #1d1f2a;
-    --text: #eceef5;
-    --muted: #9aa0b4;
-    --border: #2e3142;
-    --good: #1d4630;
-    --bad: #512527;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14151c;
+  --card: #1d1f2a;
+  --text: #eceef5;
+  --muted: #9aa0b4;
+  --border: #2e3142;
+  --good: #1d4630;
+  --bad: #512527;
 }
 
 * {
