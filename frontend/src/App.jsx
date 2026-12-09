@@ -3,8 +3,8 @@ import "./App.css";
 import confetti from "canvas-confetti";
 
 function App() {
-    const [mode, setMode] = useState("");
-    const [theme, setTheme] = useState(() => {
+  const [mode, setMode] = useState("");
+  const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem("theme");
     if (saved) return saved;
     return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -12,15 +12,13 @@ function App() {
       : "light";
   });
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+  const [docs, setDocs] = useState([]);
+  const [docId, setDocId] = useState("");
+  const [uploadInfo, setUploadInfo] = useState("");
 
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
-  const [uploadInfo, setUploadInfo] = useState("");
 
   const [topic, setTopic] = useState("");
   const [quiz, setQuiz] = useState([]);
@@ -35,10 +33,74 @@ function App() {
   const [cardsLoading, setCardsLoading] = useState(false);
   const [cardsError, setCardsError] = useState("");
 
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    loadDocs();
+  }, []);
+
+  async function loadDocs(selectId) {
+    try {
+      const res = await fetch("http://localhost:5000/documents");
+      const data = await res.json();
+      const list = data.documents || [];
+      setDocs(list);
+      if (selectId) {
+        setDocId(selectId);
+      } else {
+        setDocId((prev) =>
+          prev && list.some((d) => d.id === prev)
+            ? prev
+            : list.length > 0
+            ? list[0].id
+            : ""
+        );
+      }
+    } catch (err) {
+      setUploadInfo("Could not reach the server. Is the backend running?");
+    }
+  }
+
+  function clearWork() {
+    setAnswer("");
+    setQuiz([]);
+    setPicked({});
+    setQuizError("");
+    setCards([]);
+    setCurrent(0);
+    setShowBack(false);
+    setCardsError("");
+  }
+
+  function selectDoc(id) {
+    if (id === docId) return;
+    setDocId(id);
+    clearWork();
+  }
+
+  async function deleteDoc(id) {
+    if (!window.confirm("Delete this document?")) return;
+    try {
+      await fetch("http://localhost:5000/documents/" + id, {
+        method: "DELETE",
+      });
+      if (id === docId) {
+        setDocId("");
+        clearWork();
+      }
+      await loadDocs();
+    } catch (err) {
+      setUploadInfo("Could not delete the document.");
+    }
+  }
+
   async function uploadPdf(e) {
     const file = e.target.files[0];
     if (!file) return;
-    setUploadInfo("Uploading...");
+    setUploadInfo("Uploading and saving... this can take a little while.");
     const formData = new FormData();
     formData.append("file", file);
     try {
@@ -50,23 +112,25 @@ function App() {
       if (data.error) {
         setUploadInfo(data.error);
       } else {
-        setUploadInfo(
-          data.message + " — " + data.pages + " pages, " +
-          data.characters + " characters."
-        );
+        setUploadInfo(data.message + " — " + data.name + " (" + data.pages + " pages)");
+        clearWork();
+        await loadDocs(data.id);
       }
     } catch (err) {
       setUploadInfo("Could not reach the server. Is the backend running?");
     }
+    e.target.value = "";
   }
 
   async function askQuestion() {
-    if (!question.trim()) return;
+    if (!question.trim() || !docId) return;
     setLoading(true);
     setAnswer("");
     try {
       const res = await fetch(
-        "http://localhost:5000/ask?question=" + encodeURIComponent(question)
+        "http://localhost:5000/ask?question=" +
+          encodeURIComponent(question) +
+          "&docId=" + docId
       );
       const data = await res.json();
       setAnswer(data.answer || data.error);
@@ -77,13 +141,16 @@ function App() {
   }
 
   async function makeQuiz() {
+    if (!docId) return;
     setQuizLoading(true);
     setQuiz([]);
     setPicked({});
     setQuizError("");
     try {
       const res = await fetch(
-        "http://localhost:5000/quiz?topic=" + encodeURIComponent(topic)
+        "http://localhost:5000/quiz?topic=" +
+          encodeURIComponent(topic) +
+          "&docId=" + docId
       );
       const data = await res.json();
       if (data.error) {
@@ -103,6 +170,7 @@ function App() {
   }
 
   async function makeCards() {
+    if (!docId) return;
     setCardsLoading(true);
     setCards([]);
     setCurrent(0);
@@ -110,7 +178,9 @@ function App() {
     setCardsError("");
     try {
       const res = await fetch(
-        "http://localhost:5000/flashcards?topic=" + encodeURIComponent(cardTopic)
+        "http://localhost:5000/flashcards?topic=" +
+          encodeURIComponent(cardTopic) +
+          "&docId=" + docId
       );
       const data = await res.json();
       if (data.error) {
@@ -131,15 +201,18 @@ function App() {
 
   const answered = Object.keys(picked).length;
   const score = quiz.filter((q, i) => picked[i] === q.answerIndex).length;
+
   useEffect(() => {
     if (quiz.length > 0 && answered === quiz.length && score === quiz.length) {
-      confetti({ particleCount: 160, spread: 90, origin: { y: 0.6 } });
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        confetti({ particleCount: 160, spread: 90, origin: { y: 0.6 } });
+      }
     }
   }, [answered, score, quiz.length]);
 
   return (
     <div className="app">
-            <div className="header">
+      <div className="header">
         <button
           className="theme-toggle"
           title="Switch theme"
@@ -152,10 +225,37 @@ function App() {
       </div>
 
       <div className="card">
-        <h2>Upload your notes</h2>
-        <p className="hint">Choose a PDF that contains real text.</p>
+        <h2>Your documents</h2>
+        <p className="hint">
+          Upload a PDF with real text. Saved documents stay here after you close the app.
+        </p>
         <input type="file" accept="application/pdf" onChange={uploadPdf} />
         {uploadInfo && <p className="status">{uploadInfo}</p>}
+
+        {docs.length > 0 && (
+          <div className="doc-list">
+            {docs.map((d) => (
+              <div
+                key={d.id}
+                className={d.id === docId ? "doc selected" : "doc"}
+                onClick={() => selectDoc(d.id)}
+              >
+                <span className="doc-name">{d.name}</span>
+                <span className="doc-meta">{d.pages} pages</span>
+                <button
+                  className="icon-btn"
+                  title="Delete"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteDoc(d.id);
+                  }}
+                >
+                  🗑️
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="tabs">
@@ -179,16 +279,22 @@ function App() {
         </button>
       </div>
 
-      {mode === "" && (
+      {!docId && (
+        <p className="status" style={{ textAlign: "center" }}>
+          Upload a PDF or choose a saved document to begin.
+        </p>
+      )}
+
+      {docId && mode === "" && (
         <p className="status" style={{ textAlign: "center" }}>
           Pick what you want to do above.
         </p>
       )}
 
-      {mode === "ask" && (
+      {docId && mode === "ask" && (
         <div className="card">
           <h2>Ask a question</h2>
-          <p className="hint">Answers come only from your uploaded notes.</p>
+          <p className="hint">Answers come only from the selected document.</p>
           <div className="row">
             <input
               className="input"
@@ -206,10 +312,10 @@ function App() {
         </div>
       )}
 
-      {mode === "quiz" && (
+      {docId && mode === "quiz" && (
         <div className="card">
           <h2>Test yourself</h2>
-          <p className="hint">Leave the topic empty to cover your whole PDF.</p>
+          <p className="hint">Leave the topic empty to cover the whole document.</p>
           <div className="row">
             <input
               className="input"
@@ -252,7 +358,7 @@ function App() {
             </div>
           ))}
 
-                    {quiz.length > 0 && (
+          {quiz.length > 0 && (
             <p className="score">
               Score: {score} / {quiz.length}
               {answered < quiz.length ? " (" + answered + " answered)" : ""}
@@ -264,7 +370,7 @@ function App() {
         </div>
       )}
 
-      {mode === "cards" && (
+      {docId && mode === "cards" && (
         <div className="card">
           <h2>Flashcards</h2>
           <p className="hint">Click a card to flip it.</p>

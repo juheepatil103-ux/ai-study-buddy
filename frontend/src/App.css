@@ -328,3 +328,54 @@ input[type="file"]::file-selector-button {
 .theme-toggle:hover {
   border-color: var(--primary);
 }
+.doc-list {
+  margin-top: 14px;
+}
+
+.doc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.doc:hover {
+  border-color: var(--primary);
+}
+
+.doc.selected {
+  border-color: var(--primary);
+  background: var(--bg);
+  box-shadow: inset 4px 0 0 var(--primary);
+}
+
+.doc-name {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.icon-btn {
+  border: none;
+  background: transparent;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.icon-btn:hover {
+  background: var(--border);
+}
