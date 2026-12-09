@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import "./App.css";
+import confetti from "canvas-confetti";
 
 function App() {
     const [mode, setMode] = useState("");
@@ -130,6 +131,11 @@ function App() {
 
   const answered = Object.keys(picked).length;
   const score = quiz.filter((q, i) => picked[i] === q.answerIndex).length;
+  useEffect(() => {
+    if (quiz.length > 0 && answered === quiz.length && score === quiz.length) {
+      confetti({ particleCount: 160, spread: 90, origin: { y: 0.6 } });
+    }
+  }, [answered, score, quiz.length]);
 
   return (
     <div className="app">
@@ -246,10 +252,13 @@ function App() {
             </div>
           ))}
 
-          {quiz.length > 0 && (
+                    {quiz.length > 0 && (
             <p className="score">
               Score: {score} / {quiz.length}
               {answered < quiz.length ? " (" + answered + " answered)" : ""}
+              {answered === quiz.length && score === quiz.length
+                ? " 🎉 Perfect score!"
+                : ""}
             </p>
           )}
         </div>
