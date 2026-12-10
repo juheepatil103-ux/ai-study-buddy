@@ -5,10 +5,39 @@ const multer = require("multer");
 const pdfParse = require("pdf-parse");
 const { MongoClient } = require("mongodb");
 const { GoogleGenAI } = require("@google/genai");
+const rateLimit = require("express-rate-limit");
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.set("trust proxy", 1); // needed to see the real visitor address behind Render
+
+const aiLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please wait a few minutes and try again." },
+});
+
+const dailyLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "You've reached today's limit of 25 AI requests. Please come back tomorrow." },
+});
+
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Upload limit reached. Please try again in a while." },
+});
+
+app.use(["/ask", "/quiz", "/flashcards"], aiLimiter, dailyLimiter);
+app.use("/upload", uploadLimiter);
 
 // Every request must carry a visitor id; it decides whose documents they see.
 const OWNER_RE = /^[a-f0-9-]{36}$/;
@@ -22,9 +51,12 @@ app.use((req, res, next) => {
   next();
 });
 
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+});
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-const MODEL = "gemini-3.5-flash";
+const MODEL = "gemini-3.5-flash-lite";
 const EMBED_MODEL = "gemini-embedding-001";
 const MAX_CHUNKS = 400; // keeps each saved document under MongoDB's size limit
 
@@ -283,6 +315,13 @@ app.get("/flashcards", async (req, res) => {
   }
 });
 
+app.use((err, req, res, next) => {
+  if (err && err.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ error: "File too large. The limit is 10 MB." });
+  }
+  console.error(err);
+  res.status(500).json({ error: "Something went wrong" });
+});
 connectDb()
   .then(() => {
     app.listen(5000, () => console.log("Server running on port 5000"));

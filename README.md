@@ -63,5 +63,6 @@ Open http://localhost:5173 in your browser.
 - [x] Clean card-based UI with tabs, flip flashcards and dark mode toggle
 - [x] Confetti on a perfect quiz score
 - [x] Saved documents in MongoDB with a document picker
-- [ ] User accounts
+- [x] Private documents per visitor (browser ID)
+- [ ] Full user accounts (optional, later)
 - [ ] Deployment
