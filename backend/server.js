@@ -10,6 +10,18 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Every request must carry a visitor id; it decides whose documents they see.
+const OWNER_RE = /^[a-f0-9-]{36}$/;
+app.use((req, res, next) => {
+  if (req.method === "OPTIONS" || req.path === "/") return next();
+  const owner = req.get("x-owner-id");
+  if (!owner || !OWNER_RE.test(owner)) {
+    return res.status(400).json({ error: "Missing visitor id" });
+  }
+  req.ownerId = owner;
+  next();
+});
+
 const upload = multer({ storage: multer.memoryStorage() });
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MODEL = "gemini-3.5-flash";
@@ -23,7 +35,7 @@ let docsCol;
 async function connectDb() {
   await mongo.connect();
   docsCol = mongo.db("studybuddy").collection("documents");
-  await docsCol.createIndex({ id: 1 });
+  await docsCol.createIndex({ ownerId: 1, id: 1 });
   console.log("Connected to MongoDB");
 }
 
@@ -31,20 +43,26 @@ async function saveDoc(doc) {
   await docsCol.insertOne(doc);
 }
 
-async function loadDoc(id) {
+async function loadDoc(id, ownerId) {
   if (!/^\d+$/.test(id || "")) return null; // ids are digits only
-  return await docsCol.findOne({ id: id }, { projection: { _id: 0 } });
+  return await docsCol.findOne(
+    { id: id, ownerId: ownerId },
+    { projection: { _id: 0 } }
+  );
 }
 
-async function listDocs() {
+async function listDocs(ownerId) {
   return await docsCol
-    .find({}, { projection: { _id: 0, id: 1, name: 1, pages: 1, createdAt: 1 } })
+    .find(
+      { ownerId: ownerId },
+      { projection: { _id: 0, id: 1, name: 1, pages: 1, createdAt: 1 } }
+    )
     .sort({ createdAt: -1 })
     .toArray();
 }
 
-async function deleteDoc(id) {
-  const result = await docsCol.deleteOne({ id: id });
+async function deleteDoc(id, ownerId) {
+  const result = await docsCol.deleteOne({ id: id, ownerId: ownerId });
   return result.deletedCount > 0;
 }
 
@@ -122,6 +140,7 @@ app.post("/upload", upload.single("file"), async (req, res) => {
 
     const doc = {
       id: String(Date.now()),
+      ownerId: req.ownerId,
       name: req.file.originalname,
       pages: data.numpages,
       createdAt: Date.now(),
@@ -146,7 +165,7 @@ app.post("/upload", upload.single("file"), async (req, res) => {
 
 app.get("/documents", async (req, res) => {
   try {
-    res.json({ documents: await listDocs() });
+    res.json({ documents: await listDocs(req.ownerId) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not load documents" });
@@ -159,7 +178,7 @@ app.delete("/documents/:id", async (req, res) => {
     if (!/^\d+$/.test(id)) {
       return res.status(404).json({ error: "Document not found" });
     }
-    const deleted = await deleteDoc(id);
+    const deleted = await deleteDoc(id, req.ownerId);
     if (!deleted) return res.status(404).json({ error: "Document not found" });
     res.json({ message: "Deleted" });
   } catch (error) {
@@ -174,7 +193,7 @@ app.get("/ask", async (req, res) => {
     if (!question) {
       return res.status(400).json({ error: "Please provide a question" });
     }
-    const doc = await loadDoc(req.query.docId);
+    const doc = await loadDoc(req.query.docId, req.ownerId);
     if (!doc) {
       return res.json({ answer: "Please choose or upload a document first." });
     }
@@ -203,7 +222,7 @@ app.get("/ask", async (req, res) => {
 
 app.get("/quiz", async (req, res) => {
   try {
-    const doc = await loadDoc(req.query.docId);
+    const doc = await loadDoc(req.query.docId, req.ownerId);
     if (!doc) {
       return res.json({ error: "Please choose or upload a document first." });
     }
@@ -235,7 +254,7 @@ app.get("/quiz", async (req, res) => {
 
 app.get("/flashcards", async (req, res) => {
   try {
-    const doc = await loadDoc(req.query.docId);
+    const doc = await loadDoc(req.query.docId, req.ownerId);
     if (!doc) {
       return res.json({ error: "Please choose or upload a document first." });
     }

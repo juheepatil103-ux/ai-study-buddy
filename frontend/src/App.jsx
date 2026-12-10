@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import "./App.css";
 import confetti from "canvas-confetti";
+import { apiFetch } from "./api";
 
 function App() {
   const [mode, setMode] = useState("");
@@ -45,7 +46,7 @@ function App() {
 
   async function loadDocs(selectId) {
     try {
-      const res = await fetch("http://localhost:5000/documents");
+      const res = await apiFetch("http://localhost:5000/documents");
       const data = await res.json();
       const list = data.documents || [];
       setDocs(list);
@@ -86,7 +87,7 @@ function App() {
   async function deleteDoc(id) {
     if (!window.confirm("Delete this document?")) return;
     try {
-      await fetch("http://localhost:5000/documents/" + id, {
+      await apiFetch("http://localhost:5000/documents/" + id, {
         method: "DELETE",
       });
       if (id === docId) {
@@ -106,7 +107,7 @@ function App() {
     const formData = new FormData();
     formData.append("file", file);
     try {
-      const res = await fetch("http://localhost:5000/upload", {
+      const res = await apiFetch("http://localhost:5000/upload", {
         method: "POST",
         body: formData,
       });
@@ -129,7 +130,7 @@ function App() {
     setLoading(true);
     setAnswer("");
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         "http://localhost:5000/ask?question=" +
           encodeURIComponent(question) +
           "&docId=" + docId
@@ -149,7 +150,7 @@ function App() {
     setPicked({});
     setQuizError("");
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         "http://localhost:5000/quiz?topic=" +
           encodeURIComponent(topic) +
           "&docId=" + docId
@@ -179,7 +180,7 @@ function App() {
     setShowBack(false);
     setCardsError("");
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         "http://localhost:5000/flashcards?topic=" +
           encodeURIComponent(cardTopic) +
           "&docId=" + docId
