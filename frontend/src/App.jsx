@@ -46,7 +46,7 @@ function App() {
 
   async function loadDocs(selectId) {
     try {
-      const res = await apiFetch("http://localhost:5000/documents");
+      const res = await apiFetch("/documents");
       const data = await res.json();
       const list = data.documents || [];
       setDocs(list);
@@ -87,7 +87,7 @@ function App() {
   async function deleteDoc(id) {
     if (!window.confirm("Delete this document?")) return;
     try {
-      await apiFetch("http://localhost:5000/documents/" + id, {
+      await apiFetch("/documents/" + id, {
         method: "DELETE",
       });
       if (id === docId) {
@@ -107,7 +107,7 @@ function App() {
     const formData = new FormData();
     formData.append("file", file);
     try {
-      const res = await apiFetch("http://localhost:5000/upload", {
+      const res = await apiFetch("/upload", {
         method: "POST",
         body: formData,
       });
@@ -131,7 +131,7 @@ function App() {
     setAnswer("");
     try {
       const res = await apiFetch(
-        "http://localhost:5000/ask?question=" +
+        "/ask?question=" +
           encodeURIComponent(question) +
           "&docId=" + docId
       );
@@ -151,7 +151,7 @@ function App() {
     setQuizError("");
     try {
       const res = await apiFetch(
-        "http://localhost:5000/quiz?topic=" +
+        "/quiz?topic=" +
           encodeURIComponent(topic) +
           "&docId=" + docId
       );
@@ -181,7 +181,7 @@ function App() {
     setCardsError("");
     try {
       const res = await apiFetch(
-        "http://localhost:5000/flashcards?topic=" +
+        "/flashcards?topic=" +
           encodeURIComponent(cardTopic) +
           "&docId=" + docId
       );
