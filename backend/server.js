@@ -1,10 +1,9 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
-const fs = require("fs");
-const path = require("path");
 const multer = require("multer");
 const pdfParse = require("pdf-parse");
+const { MongoClient } = require("mongodb");
 const { GoogleGenAI } = require("@google/genai");
 
 const app = express();
@@ -15,35 +14,38 @@ const upload = multer({ storage: multer.memoryStorage() });
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MODEL = "gemini-3.5-flash";
 const EMBED_MODEL = "gemini-embedding-001";
+const MAX_CHUNKS = 400; // keeps each saved document under MongoDB's size limit
 
-// ---------- Saving documents on disk ----------
-const DATA_DIR = path.join(__dirname, "data");
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR);
+// ---------- Saving documents in MongoDB ----------
+const mongo = new MongoClient(process.env.MONGODB_URI);
+let docsCol;
 
-function docPath(id) {
-  return path.join(DATA_DIR, id + ".json");
+async function connectDb() {
+  await mongo.connect();
+  docsCol = mongo.db("studybuddy").collection("documents");
+  await docsCol.createIndex({ id: 1 });
+  console.log("Connected to MongoDB");
 }
 
-function saveDoc(doc) {
-  fs.writeFileSync(docPath(doc.id), JSON.stringify(doc));
+async function saveDoc(doc) {
+  await docsCol.insertOne(doc);
 }
 
-function loadDoc(id) {
+async function loadDoc(id) {
   if (!/^\d+$/.test(id || "")) return null; // ids are digits only
-  const p = docPath(id);
-  if (!fs.existsSync(p)) return null;
-  return JSON.parse(fs.readFileSync(p, "utf8"));
+  return await docsCol.findOne({ id: id }, { projection: { _id: 0 } });
 }
 
-function listDocs() {
-  return fs
-    .readdirSync(DATA_DIR)
-    .filter((f) => f.endsWith(".json"))
-    .map((f) => {
-      const d = JSON.parse(fs.readFileSync(path.join(DATA_DIR, f), "utf8"));
-      return { id: d.id, name: d.name, pages: d.pages, createdAt: d.createdAt };
-    })
-    .sort((a, b) => b.createdAt - a.createdAt);
+async function listDocs() {
+  return await docsCol
+    .find({}, { projection: { _id: 0, id: 1, name: 1, pages: 1, createdAt: 1 } })
+    .sort({ createdAt: -1 })
+    .toArray();
+}
+
+async function deleteDoc(id) {
+  const result = await docsCol.deleteOne({ id: id });
+  return result.deletedCount > 0;
 }
 
 // ---------- Chunking, embeddings, search ----------
@@ -110,6 +112,12 @@ app.post("/upload", upload.single("file"), async (req, res) => {
     }
     const data = await pdfParse(req.file.buffer);
     const chunks = chunkText(data.text);
+    if (chunks.length === 0) {
+      return res.status(400).json({ error: "This PDF has no readable text" });
+    }
+    if (chunks.length > MAX_CHUNKS) {
+      return res.status(413).json({ error: "This PDF is too large. Try a smaller one." });
+    }
     const embeddings = await embedTexts(chunks, "RETRIEVAL_DOCUMENT");
 
     const doc = {
@@ -120,7 +128,7 @@ app.post("/upload", upload.single("file"), async (req, res) => {
       chunks: chunks,
       embeddings: embeddings,
     };
-    saveDoc(doc);
+    await saveDoc(doc);
     console.log("Saved '" + doc.name + "' with " + chunks.length + " chunks");
 
     res.json({
@@ -136,15 +144,28 @@ app.post("/upload", upload.single("file"), async (req, res) => {
   }
 });
 
-app.get("/documents", (req, res) => {
-  res.json({ documents: listDocs() });
+app.get("/documents", async (req, res) => {
+  try {
+    res.json({ documents: await listDocs() });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not load documents" });
+  }
 });
 
-app.delete("/documents/:id", (req, res) => {
-  const doc = loadDoc(req.params.id);
-  if (!doc) return res.status(404).json({ error: "Document not found" });
-  fs.unlinkSync(docPath(doc.id));
-  res.json({ message: "Deleted" });
+app.delete("/documents/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    if (!/^\d+$/.test(id)) {
+      return res.status(404).json({ error: "Document not found" });
+    }
+    const deleted = await deleteDoc(id);
+    if (!deleted) return res.status(404).json({ error: "Document not found" });
+    res.json({ message: "Deleted" });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not delete the document" });
+  }
 });
 
 app.get("/ask", async (req, res) => {
@@ -153,7 +174,7 @@ app.get("/ask", async (req, res) => {
     if (!question) {
       return res.status(400).json({ error: "Please provide a question" });
     }
-    const doc = loadDoc(req.query.docId);
+    const doc = await loadDoc(req.query.docId);
     if (!doc) {
       return res.json({ answer: "Please choose or upload a document first." });
     }
@@ -182,7 +203,7 @@ app.get("/ask", async (req, res) => {
 
 app.get("/quiz", async (req, res) => {
   try {
-    const doc = loadDoc(req.query.docId);
+    const doc = await loadDoc(req.query.docId);
     if (!doc) {
       return res.json({ error: "Please choose or upload a document first." });
     }
@@ -214,7 +235,7 @@ app.get("/quiz", async (req, res) => {
 
 app.get("/flashcards", async (req, res) => {
   try {
-    const doc = loadDoc(req.query.docId);
+    const doc = await loadDoc(req.query.docId);
     if (!doc) {
       return res.json({ error: "Please choose or upload a document first." });
     }
@@ -243,4 +264,11 @@ app.get("/flashcards", async (req, res) => {
   }
 });
 
-app.listen(5000, () => console.log("Server running on port 5000"));
+connectDb()
+  .then(() => {
+    app.listen(5000, () => console.log("Server running on port 5000"));
+  })
+  .catch((error) => {
+    console.error("Could not connect to MongoDB:", error.message);
+    process.exit(1);
+  });
