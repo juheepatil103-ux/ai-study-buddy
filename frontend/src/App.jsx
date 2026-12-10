@@ -233,6 +233,10 @@ function App() {
           Upload a PDF with real text. Saved documents stay here after you close the app.
         </p>
         <input type="file" accept="application/pdf" onChange={uploadPdf} />
+                <p className="hint" style={{ marginTop: 10 }}>
+          Your notes are stored on the server and sent to Google's Gemini API to
+          answer your questions. Please don't upload anything private.
+        </p>
         {uploadInfo && <p className="status">{uploadInfo}</p>}
 
                 {docs.length > 0 && (

@@ -2,6 +2,13 @@
 
 An AI study assistant that answers questions from your own PDF notes instead of from general knowledge. Upload a PDF, ask a question, and get an answer based only on what your notes say.
 
+**Live demo:** https://ai-study-buddy-app.onrender.com
+
+> The backend runs on a free plan and sleeps when idle, so the first request
+> after a quiet period can take about a minute. The AI also uses a free daily
+> quota, so it may occasionally say the daily limit has been reached.
+![AI Study Buddy screenshot](docs/screenshot.png)
+
 ## How it works (RAG)
 
 1. **Upload:** a PDF is sent to the backend and its text is extracted.
@@ -15,6 +22,8 @@ An AI study assistant that answers questions from your own PDF notes instead of 
 - **Frontend:** React (Vite)
 - **Backend:** Node.js, Express, Multer, pdf-parse
 - **AI:** Google Gemini API (text generation and embeddings)
+- **Database:** MongoDB Atlas
+- **Hosting:** Render (backend web service and static frontend)
 
 ## Run it locally
 
@@ -65,5 +74,4 @@ Open http://localhost:5173 in your browser.
 - [x] Saved documents in MongoDB with a document picker
 - [x] Private documents per visitor (browser ID)
 - [x] Request limits per visitor and friendly daily-limit message
-- [ ] Full user accounts (optional, later)
-- [ ] Deployment
+- [x] Deployed online
