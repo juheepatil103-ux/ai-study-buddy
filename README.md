@@ -64,5 +64,6 @@ Open http://localhost:5173 in your browser.
 - [x] Confetti on a perfect quiz score
 - [x] Saved documents in MongoDB with a document picker
 - [x] Private documents per visitor (browser ID)
+- [x] Request limits per visitor and friendly daily-limit message
 - [ ] Full user accounts (optional, later)
 - [ ] Deployment
