@@ -38,6 +38,14 @@ const uploadLimiter = rateLimit({
 
 app.use(["/ask", "/quiz", "/flashcards"], aiLimiter, dailyLimiter);
 app.use("/upload", uploadLimiter);
+const visitLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests." },
+});
+app.use("/visit", visitLimiter);
 
 // Every request must carry a visitor id; it decides whose documents they see.
 const OWNER_RE = /^[a-f0-9-]{36}$/;
@@ -62,12 +70,13 @@ const MAX_CHUNKS = 400; // keeps each saved document under MongoDB's size limit
 
 // ---------- Saving documents in MongoDB ----------
 const mongo = new MongoClient(process.env.MONGODB_URI);
-let docsCol;
-
+let docsCol, visitsCol;
 async function connectDb() {
   await mongo.connect();
   docsCol = mongo.db("studybuddy").collection("documents");
   await docsCol.createIndex({ ownerId: 1, id: 1 });
+    visitsCol = mongo.db("studybuddy").collection("visitors");
+  await visitsCol.createIndex({ ownerId: 1 }, { unique: true });
   console.log("Connected to MongoDB");
 }
 
@@ -312,6 +321,25 @@ app.get("/flashcards", async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Could not generate flashcards" });
+  }
+});
+
+app.post("/visit", async (req, res) => {
+  try {
+    const now = Date.now();
+    await visitsCol.updateOne(
+      { ownerId: req.ownerId },
+      {
+        $setOnInsert: { firstSeen: now },
+        $set: { lastSeen: now },
+        $inc: { visits: 1 },
+      },
+      { upsert: true }
+    );
+    res.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Could not record the visit" });
   }
 });
 

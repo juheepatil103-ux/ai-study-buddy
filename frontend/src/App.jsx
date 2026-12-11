@@ -40,8 +40,12 @@ function App() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
-  useEffect(() => {
+   useEffect(() => {
     loadDocs();
+    if (!sessionStorage.getItem("visited")) {
+      sessionStorage.setItem("visited", "1");
+      apiFetch("/visit", { method: "POST" }).catch(() => {});
+    }
   }, []);
 
   async function loadDocs(selectId) {
@@ -233,9 +237,10 @@ function App() {
           Upload a PDF with real text. Saved documents stay here after you close the app.
         </p>
         <input type="file" accept="application/pdf" onChange={uploadPdf} />
-                <p className="hint" style={{ marginTop: 10 }}>
+                        <p className="hint" style={{ marginTop: 10 }}>
           Your notes are stored on the server and sent to Google's Gemini API to
-          answer your questions. Please don't upload anything private.
+          answer your questions. Please don't upload anything private. Anonymous
+          visit counts are kept.
         </p>
         {uploadInfo && <p className="status">{uploadInfo}</p>}
 
