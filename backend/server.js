@@ -8,8 +8,8 @@ const { GoogleGenAI } = require("@google/genai");
 const rateLimit = require("express-rate-limit");
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+const allowedOrigins = [process.env.FRONTEND_URL, "http://localhost:5173"].filter(Boolean);
+app.use(cors({ origin: allowedOrigins }));app.use(express.json());
 app.set("trust proxy", 1); // needed to see the real visitor address behind Render
 
 const aiLimiter = rateLimit({
