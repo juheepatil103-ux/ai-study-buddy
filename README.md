@@ -7,6 +7,7 @@ An AI study assistant that answers questions from your own PDF notes instead of 
 > The backend runs on a free plan and sleeps when idle, so the first request
 > after a quiet period can take about a minute. The AI also uses a free daily
 > quota, so it may occasionally say the daily limit has been reached.
+
 ![AI Study Buddy screenshot](docs/screenshot.png)
 
 ## How it works (RAG)
